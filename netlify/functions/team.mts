@@ -131,7 +131,7 @@ async function saveBanner(context: Context, input: Input) {
   return { bannerSrc: value };
 }
 
-async function readEverything() {
+async function readEverything(req: Request) {
   const [reelRows, drillRows, eventRows, announcementRows, photoRows, settingRows, canPost] = await Promise.all([
     db.select().from(reels).orderBy(desc(reels.createdAt), asc(reels.id)),
     db.select().from(drills).orderBy(desc(drills.createdAt), asc(drills.id)),
@@ -139,7 +139,7 @@ async function readEverything() {
     db.select().from(announcements).orderBy(desc(announcements.createdAt), asc(announcements.id)),
     db.select().from(photos).orderBy(desc(photos.createdAt), asc(photos.id)),
     db.select().from(settings),
-    isCoach(),
+    isCoach(req),
   ]);
   return {
     canPost,
@@ -158,7 +158,7 @@ export default async (req: Request, context: Context) => {
 
   if (req.method === 'GET') {
     if (collection) return notFound();
-    return Response.json(await readEverything(), { headers: { 'Cache-Control': 'private, no-store' } });
+    return Response.json(await readEverything(req), { headers: { 'Cache-Control': 'private, no-store' } });
   }
 
   const refused = await refuseUnlessCoach(req);
