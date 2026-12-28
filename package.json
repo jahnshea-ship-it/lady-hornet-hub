@@ -1,0 +1,28 @@
+{
+  "name": "lady-hornet-hub",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15",
+    "@netlify/database": "^2.0.6",
+    "@netlify/functions": "^7.1.1",
+    "@netlify/identity": "^2.0.1",
+    "drizzle-orm": "^1.0.0-beta.22",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "drizzle-kit": "^1.0.0-beta.22",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  }
+}

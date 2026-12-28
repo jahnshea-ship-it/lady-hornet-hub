@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   Home,
   Video,
@@ -32,8 +32,13 @@ import {
   Link2,
   Calendar,
   MapPin,
-  Trash2
+  Trash2,
+  LogIn,
+  LogOut
 } from 'lucide-react';
+import { getUser, handleAuthCallback, logout } from '@netlify/identity';
+import CoachSignIn from './src/CoachSignIn';
+import { addItem, deleteItem, loadTeam, saveBanner, shrinkPhoto, uploadFile } from './src/team-api';
 
 // ==========================================
 // 0. CUSTOM HORNET SVG FALLBACK EMBLEM
@@ -123,291 +128,7 @@ const SKILL_SPACES = [
 ];
 
 // ==========================================
-// 2. INITIAL SAMPLE DATA (RICH & REALISTIC)
-// ==========================================
-const INITIAL_REELS = [
-  {
-    id: 'r1',
-    skillId: 'pitching',
-    title: 'Snap & Spin: Wrist Flip Mechanics',
-    duration: '0:42',
-    author: 'Coach Miller',
-    date: '2 days ago',
-    role: 'Coach',
-    videoUrl: '',
-    accent: 'from-slate-800 via-slate-900 to-amber-900/60',
-    description: 'Isolating the forearm snap and internal rotation to maximize velocity and ball movement.',
-    cues: ['Keep elbow brushed tight to hip', 'Snap fingers straight through the target', 'Relax the grip pressure']
-  },
-  {
-    id: 'r2',
-    skillId: 'catching',
-    title: 'Subtle Glove Framing on Low Pitches',
-    duration: '0:35',
-    author: 'Coach Sarah',
-    date: '3 days ago',
-    role: 'Coach',
-    videoUrl: '',
-    accent: 'from-slate-800 via-blue-950 to-slate-900',
-    description: 'How to beat the ball to the spot and stick borderline strikes without pulling the glove too far.',
-    cues: ['Beat the ball to the spot', 'Soft elbows, quiet head', 'Turn thumb slightly up on low balls']
-  },
-  {
-    id: 'r3',
-    skillId: 'infield',
-    title: 'Triangle Ready & Charge Through',
-    duration: '0:51',
-    author: 'Coach Davis',
-    date: '4 days ago',
-    role: 'Coach',
-    videoUrl: '',
-    accent: 'from-slate-800 via-emerald-950 to-slate-900',
-    description: 'Proper fielding triangle setup and gaining ground toward first base immediately after securing the ball.',
-    cues: ['Butt low, glove out front', 'Left-right-field footwork', 'Alligator hand on top']
-  },
-  {
-    id: 'r4',
-    skillId: 'hitting-t',
-    title: 'Inside vs Outside Tee Placement',
-    duration: '1:05',
-    author: 'Coach Miller',
-    date: '5 days ago',
-    role: 'Coach',
-    videoUrl: '',
-    accent: 'from-slate-800 via-yellow-950/70 to-slate-900',
-    description: 'Dialing in exact contact points for pulling inside pitches and driving outside pitches to opposite field.',
-    cues: ['Inside ball out in front of front hip', 'Outside ball deeper at back hip', 'Head stays down through contact']
-  },
-  {
-    id: 'r5',
-    skillId: 'at-home',
-    title: '5-Minute Daily Wall Ball Routine',
-    duration: '0:58',
-    author: 'Player Maya #12',
-    date: '1 week ago',
-    role: 'Player',
-    videoUrl: '',
-    accent: 'from-slate-800 via-purple-950 to-slate-900',
-    description: 'Quick solo hand-eye coordination drill using just a tennis ball and a garage wall.',
-    cues: ['Stay in athletic stance', 'Alternate forehand and backhand', 'Track ball all the way into glove']
-  },
-  {
-    id: 'r6',
-    skillId: 'base-running',
-    title: 'Explosive Rocker Start Leads',
-    duration: '0:44',
-    author: 'Coach Davis',
-    date: '1 week ago',
-    role: 'Coach',
-    videoUrl: '',
-    accent: 'from-slate-800 via-rose-950 to-slate-900',
-    description: 'Timing the pitcher’s release with a dynamic rocker start to steal an extra half-step.',
-    cues: ['Heel on the edge of the bag', 'Drive back foot forcefully on release', 'First 3 steps stay low']
-  }
-];
-
-const INITIAL_DRILLS = [
-  {
-    id: 'd1',
-    skillId: 'pitching',
-    title: 'K-Position Internal Rotation Drill',
-    difficulty: 'Beginner',
-    equipment: 'Softballs, Glove, Sock or Partner',
-    audience: 'Player',
-    steps: [
-      'Start sideways facing your target with your arms in a "K" shape (glove up, ball back).',
-      'Keep your shoulders stacked over your hips and weight slightly on the back leg.',
-      'Drive the throwing hip forward while brushing the forearm gently against your hip.',
-      'Finish with the elbow bent pointing toward the catcher and palm relaxed.'
-    ],
-    cues: 'Don’t force the arm straight down—let the whip happen naturally at release.'
-  },
-  {
-    id: 'd2',
-    skillId: 'catching',
-    title: '3-Ball Blocking Reaction Drill',
-    difficulty: 'Intermediate',
-    equipment: 'Full Catcher Gear, 3 Softballs',
-    audience: 'Player',
-    steps: [
-      'Set up in your secondary stance with throwing hand tucked safely behind the glove.',
-      'Coach bounces balls rapidly to the left, center, and right.',
-      'Drop knees straight down into the dirt, angling shoulders inward to deaden the ball in front.',
-      'Chin tucked tightly to chest; eyes follow the ball into your chest protector.'
-    ],
-    cues: 'Replace your feet with your knees—do not lunge forward with your chest.'
-  },
-  {
-    id: 'd3',
-    skillId: 'infield',
-    title: 'Short-Hop Rapid Fire Series',
-    difficulty: 'Intermediate',
-    equipment: 'Glove, 6+ Softballs, Flat Wall or Partner',
-    audience: 'Player',
-    steps: [
-      'Start on both knees 10 feet from a partner or coach.',
-      'Receive 10 straight short hops focusing on pushing the glove through the hop.',
-      'Repeat 10 forehands (glove angled slightly forward, thumb up).',
-      'Repeat 10 backhands (palm out, sweeping gently through).'
-    ],
-    cues: 'Quiet head and soft hands. Beat the bounce by reading it early.'
-  },
-  {
-    id: 'd4',
-    skillId: 'outfield',
-    title: 'Drop-Step & Over-the-Shoulder',
-    difficulty: 'Beginner',
-    equipment: 'Glove, Softballs, 2 Cones',
-    audience: 'Player',
-    steps: [
-      'Line up facing the coach in an athletic outfield stance.',
-      'Coach points left or right; execute a deep crossover drop-step on that side.',
-      'Sprint back at a 45-degree angle while keeping eyes on the ball.',
-      'Catch over the shoulder and immediately crow-hop to hit the imaginary cutoff.'
-    ],
-    cues: 'First step is ALWAYS back, never sideways. Keep glove down while sprinting.'
-  },
-  {
-    id: 'd5',
-    skillId: 'hitting-t',
-    title: 'High-Tee Line Drive Check',
-    difficulty: 'Intermediate',
-    equipment: 'Batting Tee, Net, Softballs, Bat',
-    audience: 'Player',
-    steps: [
-      'Set the tee at chest height just in front of your front hip.',
-      'Take normal load and stride; focus on keeping hands above the ball.',
-      'Drive straight through the center of the ball aiming for a crisp line drive into the net.',
-      'Check that your barrel doesn’t drop below your hands.'
-    ],
-    cues: 'Eliminate the loop—knob straight to the ball, flat through the zone.'
-  },
-  {
-    id: 'd6',
-    skillId: 'soft-toss',
-    title: 'Two-Ball Color Recognition Toss',
-    difficulty: 'Advanced',
-    equipment: '1 White Ball & 1 Yellow/Marked Ball, Net',
-    audience: 'Player',
-    steps: [
-      'Tosser holds two balls behind the hip and tosses both vertically at the same time.',
-      'Just before the swing, tosser calls out "High" or "Low" (or color).',
-      'Hitter adjusts barrel immediately and drives only the called ball.',
-      'Perform 3 sets of 8 swings.'
-    ],
-    cues: 'Track the ball early and stay balanced so your hands can adjust late.'
-  },
-  {
-    id: 'd7',
-    skillId: 'at-home',
-    title: 'Bedroom Mirror Swing Slow-Mo',
-    difficulty: 'Beginner',
-    equipment: 'Bat (or broomstick), Full-length Mirror',
-    audience: 'Parent',
-    steps: [
-      'Stand facing a mirror in your normal batting stance.',
-      'Perform a 5-second slow-motion load, stride, and hip rotation.',
-      'Freeze at contact point: check that back elbow is tucked, head is centered, and eyes are level.',
-      'Complete 15 reps daily to build effortless muscle memory.'
-    ],
-    cues: 'Parents can snap a quick photo at the "freeze" point to help players see alignment.'
-  },
-  {
-    id: 'd8',
-    skillId: 'base-running',
-    title: 'Banana Turn Around First Base',
-    difficulty: 'Beginner',
-    equipment: 'Base or Cone, Stopwatch',
-    audience: 'Player',
-    steps: [
-      'Start in hitter’s box and sprint hard down the line.',
-      'About 15 feet before 1st base, curve slightly out into foul territory.',
-      'Hit the inside front corner of 1st base with either foot and lean left.',
-      'Accelerate smoothly into a tight arc toward 2nd base and read the outfielder.'
-    ],
-    cues: 'Stay low on the curve and touch the inside corner—never jump on top of the bag.'
-  },
-  {
-    id: 'd9',
-    skillId: 'bunting',
-    title: 'Dead-Ball Target Bunt Grid',
-    difficulty: 'Intermediate',
-    equipment: 'Softballs, 2 Cones or Hula Hoops',
-    audience: 'Player',
-    steps: [
-      'Place one hoop/cone halfway down the 1st base line and one down the 3rd base line.',
-      'Square around early with bat at the top of the strike zone.',
-      'Catch the ball with the barrel by pulling slightly back with the top hand.',
-      'Award 2 points for every ball that stops inside a target zone.'
-    ],
-    cues: 'Bend your knees for low pitches—never drop the barrel head below the handle.'
-  },
-  {
-    id: 'd10',
-    skillId: 'defensive-strategies',
-    title: 'First & Third Bunt Coverage Diagram',
-    difficulty: 'Advanced',
-    equipment: 'Full Field or Chalkboard/Whiteboard',
-    audience: 'Coach',
-    steps: [
-      'With runners on 1st & 3rd, 1st and 3rd basemen crash hard on bunt show.',
-      '2nd base covers 1st base; Shortstop covers 2nd base (or reads the steal).',
-      'Pitcher covers the middle and backs up whichever corner fields the ball.',
-      'Catcher is the field general—calls out the exact base ("ONE!" or "FOUR!") loudly.'
-    ],
-    cues: 'Communication wins close games. Outfielders must yell backups on every single play.'
-  }
-];
-
-const ANNOUNCEMENTS = [
-  {
-    id: 'a1',
-    title: 'Saturday Scrimmage vs. Valley Hawks',
-    date: 'Tomorrow • 9:00 AM',
-    tag: 'Parents & Players',
-    body: 'Please arrive at Field 2 by 8:15 AM for warm-ups. Wear navy jerseys and yellow socks.'
-  },
-  {
-    id: 'a2',
-    title: 'Pitchers & Catchers Extra Bullpen',
-    date: 'Thursday • 5:30 PM',
-    tag: 'Coaches Notice',
-    body: 'Focus will be on change-up grips and pop-time footwork. Bring both cleats and turf shoes.'
-  }
-];
-
-const INITIAL_SCHEDULE = [
-  {
-    id: 'e1',
-    title: 'Full Team Practice',
-    type: 'Practice',
-    date: '2026-12-29',
-    time: '4:30 PM – 6:30 PM',
-    location: 'Main Varsity Field',
-    notes: 'Infield/outfield reps, soft toss stations, and 20 minutes of situational base running.'
-  },
-  {
-    id: 'e2',
-    title: 'Pitchers & Catchers Bullpen',
-    type: 'Bullpen',
-    date: '2026-12-30',
-    time: '5:30 PM – 6:45 PM',
-    location: 'Indoor Cages / Gym',
-    notes: 'Focus on change-up grips, wrist snaps, and pop-time footwork. Bring turf shoes.'
-  },
-  {
-    id: 'e3',
-    title: 'Saturday Scrimmage vs. Valley Hawks',
-    type: 'Game',
-    date: '2027-01-02',
-    time: '9:00 AM',
-    location: 'Field 2',
-    notes: 'Arrive by 8:15 AM for dynamic warm-ups. Wear navy jerseys and yellow socks.'
-  }
-];
-
-// ==========================================
-// 3. MAIN APPLICATION COMPONENT
+// 2. MAIN APPLICATION COMPONENT
 // ==========================================
 export default function App() {
   // Navigation & UI State
@@ -415,65 +136,94 @@ export default function App() {
   const [roleFilter, setRoleFilter] = useState('All'); // 'All', 'Coach', 'Player', 'Parent'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Team Branding State (Saved in localStorage)
-  const [logoSrc, setLogoSrc] = useState(() => {
-    try {
-      return localStorage.getItem('lh_custom_logo') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [bannerSrc, setBannerSrc] = useState(() => {
-    try {
-      return localStorage.getItem('lh_custom_banner') || '';
-    } catch {
-      return '';
-    }
-  });
+  // Coach Sign-In State. The server decides who is a coach; this only controls which buttons show.
+  const [isCoachSignedIn, setIsCoachSignedIn] = useState(false);
+  const [signInMode, setSignInMode] = useState(null); // null | see SignInMode in src/CoachSignIn
+
+  // Shared team data, loaded from the team database
+  const [teamStatus, setTeamStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
+  const [busyMessage, setBusyMessage] = useState('');
+  const [bannerSrc, setBannerSrc] = useState('');
+  const [reels, setReels] = useState([]);
+  const [drills, setDrills] = useState([]);
+  const [schedule, setSchedule] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [teamPhotos, setTeamPhotos] = useState([]);
   const [brandingModalOpen, setBrandingModalOpen] = useState(false);
-  const [logoUrlInput, setLogoUrlInput] = useState('');
   const [bannerUrlInput, setBannerUrlInput] = useState('');
-  const logoFileInputRef = useRef(null);
   const bannerFileInputRef = useRef(null);
 
-  // Persist logo & banner to localStorage
+  const refreshTeam = useCallback(async () => {
+    try {
+      const team = await loadTeam();
+      setReels(team.reels);
+      setDrills(team.drills);
+      setSchedule(team.events);
+      setAnnouncements(team.announcements);
+      setTeamPhotos(team.photos);
+      setBannerSrc(team.bannerSrc);
+      setIsCoachSignedIn(team.canPost);
+      setTeamStatus('ready');
+      return team.canPost;
+    } catch {
+      // Keep showing what is already loaded if a later refresh fails
+      setTeamStatus((prev) => (prev === 'ready' ? 'ready' : 'error'));
+    }
+  }, []);
+
+  const startedRef = useRef(false);
   useEffect(() => {
-    try {
-      if (logoSrc) {
-        localStorage.setItem('lh_custom_logo', logoSrc);
-      } else {
-        localStorage.removeItem('lh_custom_logo');
-      }
-    } catch {
-      // Ignore quota errors on very large files
+    // Invite and password links can only be used once, so never process them twice
+    if (!startedRef.current) {
+      startedRef.current = true;
+      (async () => {
+        try {
+          const callback = await handleAuthCallback();
+          if (callback?.type === 'invite') setSignInMode({ type: 'invite', token: callback.token });
+          if (callback?.type === 'recovery') setSignInMode({ type: 'new-password' });
+        } catch {
+          showToast('That link has expired or was already used.');
+        }
+        await getUser(); // restores the sign-in and keeps it fresh
+        await refreshTeam();
+      })();
     }
-  }, [logoSrc]);
+    // Pick up what others posted when someone comes back to the tab
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshTeam();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshTeam]);
 
-  useEffect(() => {
+  const handleSignOut = async () => {
     try {
-      if (bannerSrc) {
-        localStorage.setItem('lh_custom_banner', bannerSrc);
-      } else {
-        localStorage.removeItem('lh_custom_banner');
-      }
+      await logout();
     } catch {
-      // Ignore quota errors on very large files
+      // The browser session is cleared either way
     }
-  }, [bannerSrc]);
+    await refreshTeam();
+    showToast('Signed out. You can still view everything.');
+  };
 
-  // Content State
-  const [reels, setReels] = useState(INITIAL_REELS);
-  const [drills, setDrills] = useState(INITIAL_DRILLS);
-
-  // Schedule & Calendar State (Saved in localStorage)
-  const [schedule, setSchedule] = useState(() => {
+  // Runs a change, then reloads so the page shows what was really saved. Returns whether it worked.
+  const saveChange = async (busyText, change, doneText) => {
+    setBusyMessage(busyText);
     try {
-      const saved = localStorage.getItem('lh_schedule');
-      return saved ? JSON.parse(saved) : INITIAL_SCHEDULE;
-    } catch {
-      return INITIAL_SCHEDULE;
+      await change();
+      await refreshTeam();
+      showToast(doneText);
+      return true;
+    } catch (error) {
+      showToast(error.message, 'error');
+      return false;
+    } finally {
+      setBusyMessage('');
     }
-  });
+  };
+
+  const confirmDelete = (name) => window.confirm(`Delete "${name}" for everyone? This can't be undone.`);
+
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventType, setNewEventType] = useState('Practice');
@@ -482,128 +232,84 @@ export default function App() {
   const [newEventLocation, setNewEventLocation] = useState('Main Field');
   const [newEventNotes, setNewEventNotes] = useState('');
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('lh_schedule', JSON.stringify(schedule));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [schedule]);
-
-  const handleAddEvent = (e) => {
+  const handleAddEvent = async (e) => {
     e.preventDefault();
     if (!newEventTitle.trim()) return;
-    const item = {
-      id: 'ev_' + Date.now(),
-      title: newEventTitle.trim(),
-      type: newEventType,
-      date: newEventDate,
-      time: newEventTime.trim() || 'TBD',
-      location: newEventLocation.trim() || 'TBD',
-      notes: newEventNotes.trim()
-    };
-    setSchedule((prev) => [...prev, item].sort((a, b) => a.date.localeCompare(b.date)));
+    const saved = await saveChange(
+      'Saving event…',
+      () =>
+        addItem('events', {
+          title: newEventTitle,
+          type: newEventType,
+          date: newEventDate,
+          time: newEventTime,
+          location: newEventLocation,
+          notes: newEventNotes
+        }),
+      `Added "${newEventTitle.trim()}" to schedule!`
+    );
+    if (!saved) return;
     setNewEventTitle('');
     setNewEventNotes('');
     setEventModalOpen(false);
-    showToast(`Added "${item.title}" to schedule!`);
   };
 
-  const deleteEvent = (id) => {
-    setSchedule((prev) => prev.filter((ev) => ev.id !== id));
-    showToast('Event removed from schedule.');
+  const deleteEvent = (ev) => {
+    if (!confirmDelete(ev.title)) return;
+    saveChange('Deleting…', () => deleteItem('events', ev.id), 'Event removed from schedule.');
   };
 
-  // Editable Announcements State (Saved in localStorage)
-  const [announcements, setAnnouncements] = useState(() => {
-    try {
-      const saved = localStorage.getItem('lh_announcements');
-      return saved ? JSON.parse(saved) : ANNOUNCEMENTS;
-    } catch {
-      return ANNOUNCEMENTS;
-    }
-  });
+  // Announcement Form State
   const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
   const [newAnnTitle, setNewAnnTitle] = useState('');
   const [newAnnTag, setNewAnnTag] = useState('Parents & Players');
   const [newAnnDate, setNewAnnDate] = useState('Just posted');
   const [newAnnBody, setNewAnnBody] = useState('');
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('lh_announcements', JSON.stringify(announcements));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [announcements]);
-
-  const handleAddAnnouncement = (e) => {
+  const handleAddAnnouncement = async (e) => {
     e.preventDefault();
     if (!newAnnTitle.trim() || !newAnnBody.trim()) return;
-    const item = {
-      id: 'ann_' + Date.now(),
-      title: newAnnTitle.trim(),
-      tag: newAnnTag,
-      date: newAnnDate.trim() || 'Today',
-      body: newAnnBody.trim()
-    };
-    setAnnouncements((prev) => [item, ...prev]);
+    const saved = await saveChange(
+      'Posting announcement…',
+      () => addItem('announcements', { title: newAnnTitle, tag: newAnnTag, date: newAnnDate, body: newAnnBody }),
+      'Announcement posted!'
+    );
+    if (!saved) return;
     setNewAnnTitle('');
     setNewAnnBody('');
     setAnnouncementModalOpen(false);
-    showToast('Announcement posted!');
   };
 
-  const deleteAnnouncement = (id) => {
-    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
-    showToast('Announcement removed.');
+  const deleteAnnouncement = (ann) => {
+    if (!confirmDelete(ann.title)) return;
+    saveChange('Deleting…', () => deleteItem('announcements', ann.id), 'Announcement removed.');
   };
 
-  const [teamPhotos, setTeamPhotos] = useState(() => {
-    try {
-      const saved = localStorage.getItem('lh_team_photos');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const teamPhotoInputRef = useRef(null);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('lh_team_photos', JSON.stringify(teamPhotos));
-    } catch {
-      // Ignore storage quota errors for large images
-    }
-  }, [teamPhotos]);
-
   const handleTeamPhotoUpload = (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result;
-      if (typeof dataUrl === 'string') {
-        const newPhoto = {
-          id: 'p_' + Date.now(),
-          src: dataUrl,
-          name: file.name.replace(/\.[^/.]+$/, ''),
-          date: 'Just now',
-          author: roleFilter === 'All' ? 'Team Upload' : roleFilter
-        };
-        setTeamPhotos((prev) => [newPhoto, ...prev]);
-        showToast('Photo uploaded to Team Photos!');
-      }
-    };
-    reader.readAsDataURL(file);
     e.target.value = '';
+    if (!file) return;
+    saveChange(
+      'Uploading photo…',
+      async () => {
+        const src = await uploadFile(await shrinkPhoto(file));
+        await addItem('photos', {
+          src,
+          name: file.name.replace(/\.[^/.]+$/, '').slice(0, 200),
+          author: roleFilter === 'All' ? 'Team Upload' : roleFilter
+        });
+      },
+      'Photo uploaded to Team Photos!'
+    );
   };
 
-  const deleteTeamPhoto = (id) => {
-    setTeamPhotos((prev) => prev.filter((p) => p.id !== id));
-    if (selectedPhoto?.id === id) setSelectedPhoto(null);
-    showToast('Photo removed.');
+  const deleteTeamPhoto = async (photo) => {
+    if (!confirmDelete(photo.name)) return;
+    const deleted = await saveChange('Deleting…', () => deleteItem('photos', photo.id), 'Photo removed.');
+    if (deleted) setSelectedPhoto(null);
   };
 
   // Search & Filter inside Skill Spaces
@@ -629,57 +335,32 @@ export default function App() {
   const [formSteps, setFormSteps] = useState('');
   const fileInputRef = useRef(null);
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3200);
+  const toastTimerRef = useRef(null);
+  const showToast = (text, kind = 'success') => {
+    clearTimeout(toastTimerRef.current);
+    setToastMessage({ text, kind });
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), kind === 'error' ? 7000 : 3200);
   };
 
-  // Helper: Convert uploaded image file to Data URL for localStorage persistence
-  const handleImageUpload = (file, type) => {
+  const handleBannerUpload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result;
-      if (typeof dataUrl === 'string') {
-        if (type === 'logo') {
-          setLogoSrc(dataUrl);
-          setLogoUrlInput('');
-          showToast('Hornet Logo updated and saved!');
-        } else {
-          setBannerSrc(dataUrl);
-          setBannerUrlInput('');
-          showToast('Team Banner photo updated and saved!');
-        }
-      }
-    };
-    reader.readAsDataURL(file);
+    saveChange(
+      'Uploading banner…',
+      async () => saveBanner(await uploadFile(await shrinkPhoto(file))),
+      'Team Banner photo updated for everyone!'
+    );
   };
 
-  const applyLogoUrl = () => {
-    if (!logoUrlInput.trim()) return;
-    setLogoSrc(logoUrlInput.trim());
-    setLogoUrlInput('');
-    showToast('Hornet Logo updated from URL!');
-  };
-
-  const applyBannerUrl = () => {
+  const applyBannerUrl = async () => {
     if (!bannerUrlInput.trim()) return;
-    setBannerSrc(bannerUrlInput.trim());
-    setBannerUrlInput('');
-    showToast('Team Banner updated from URL!');
+    const saved = await saveChange('Saving banner…', () => saveBanner(bannerUrlInput.trim()), 'Team Banner updated from URL!');
+    if (saved) setBannerUrlInput('');
   };
 
-  const resetLogo = () => {
-    setLogoSrc('');
-    setLogoUrlInput('');
-    showToast('Hornet Logo reset to default emblem.');
-  };
-
-  const resetBanner = () => {
-    setBannerSrc('');
-    setBannerUrlInput('');
-    showToast('Team Banner reset to default navy theme.');
-  };
+  const resetBanner = () =>
+    saveChange('Saving banner…', () => saveBanner(''), 'Team Banner reset to default navy theme.');
 
   // Current Skill Space object
   const activeSpace = useMemo(
@@ -715,54 +396,64 @@ export default function App() {
   // Handle File Selection for Video Reel
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (file) {
-      const previewUrl = URL.createObjectURL(file);
       setFormVideoFile(file);
-      setFormVideoUrl(previewUrl);
+      setFormVideoUrl('');
     }
   };
 
   // Handle Upload Submission
-  const handleCreateSubmit = (e) => {
+  const handleCreateSubmit = async (e) => {
     e.preventDefault();
     if (!formTitle.trim()) return;
+    const title = formTitle.trim();
+    let saved;
 
     if (uploadType === 'reel') {
-      const newReel = {
-        id: 'r_' + Date.now(),
-        skillId: formSkillId,
-        title: formTitle.trim(),
-        duration: formDuration || '0:45',
-        author: roleFilter === 'Parent' ? 'Program Parent' : roleFilter === 'Player' ? 'Player Upload' : 'Coach Upload',
-        date: 'Just now',
-        role: roleFilter === 'All' ? 'Coach' : roleFilter,
-        videoUrl: formVideoUrl,
-        accent: 'from-slate-800 via-indigo-950 to-amber-900/50',
-        description: formDesc.trim() || 'New softball training reel added to Lady Hornet Diamond Hub.',
-        cues: formCues
-          .split(',')
-          .map((c) => c.trim())
-          .filter(Boolean)
-      };
-      setReels((prev) => [newReel, ...prev]);
-      showToast(`Reel "${newReel.title}" uploaded!`);
+      saved = await saveChange(
+        formVideoFile ? 'Uploading video…' : 'Saving reel…',
+        async () => {
+          const videoUrl = formVideoFile
+            ? await uploadFile(formVideoFile, (percent) => setBusyMessage(`Uploading video… ${percent}%`))
+            : formVideoUrl.trim();
+          await addItem('reels', {
+            skillId: formSkillId,
+            title,
+            duration: formDuration,
+            author: roleFilter === 'Parent' ? 'Program Parent' : roleFilter === 'Player' ? 'Player Upload' : 'Coach Upload',
+            role: roleFilter === 'All' ? 'Coach' : roleFilter,
+            videoUrl,
+            accent: 'from-slate-800 via-indigo-950 to-amber-900/50',
+            description: formDesc.trim() || 'New softball training reel added to Lady Hornet Diamond Hub.',
+            cues: formCues
+              .split(',')
+              .map((c) => c.trim())
+              .filter(Boolean)
+          });
+        },
+        `Reel "${title}" uploaded!`
+      );
     } else {
-      const newDrill = {
-        id: 'd_' + Date.now(),
-        skillId: formSkillId,
-        title: formTitle.trim(),
-        difficulty: formDifficulty,
-        equipment: formEquipment.trim() || 'Glove, Softballs',
-        audience: roleFilter === 'All' ? 'Player' : roleFilter,
-        steps: formSteps
-          .split('\n')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        cues: formCues.trim() || 'Stay athletic, balanced, and focused on quality reps.'
-      };
-      setDrills((prev) => [newDrill, ...prev]);
-      showToast(`Drill "${newDrill.title}" added!`);
+      saved = await saveChange(
+        'Saving drill…',
+        () =>
+          addItem('drills', {
+            skillId: formSkillId,
+            title,
+            difficulty: formDifficulty,
+            equipment: formEquipment.trim() || 'Glove, Softballs',
+            audience: roleFilter === 'All' ? 'Player' : roleFilter,
+            steps: formSteps
+              .split('\n')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            cues: formCues.trim() || 'Stay athletic, balanced, and focused on quality reps.'
+          }),
+        `Drill "${title}" added!`
+      );
     }
+    if (!saved) return;
 
     // Reset form & close
     setFormTitle('');
@@ -776,8 +467,19 @@ export default function App() {
     setActiveView(formSkillId);
   };
 
+  const deleteReel = async (reel) => {
+    if (!confirmDelete(reel.title)) return;
+    const deleted = await saveChange('Deleting…', () => deleteItem('reels', reel.id), 'Reel removed.');
+    if (deleted) setSelectedReel(null);
+  };
+
+  const deleteDrill = (drill) => {
+    if (!confirmDelete(drill.title)) return;
+    saveChange('Deleting…', () => deleteItem('drills', drill.id), 'Drill removed.');
+  };
+
   const openUploadForSpace = (skillId = 'pitching', type = 'reel') => {
-    setFormSkillId(skillId === 'home' ? 'pitching' : skillId);
+    setFormSkillId(SKILL_SPACES.some((s) => s.id === skillId) ? skillId : 'pitching');
     setUploadType(type);
     setUploadModalOpen(true);
   };
@@ -807,25 +509,29 @@ export default function App() {
               Softball Diamond Hub
             </p>
           </div>
-          <button
-            onClick={() => setBrandingModalOpen(true)}
-            title="Change Team Banner Photo"
-            className="p-2 rounded-lg bg-[#0F295C] hover:bg-[#FACC15] text-[#FDE047] hover:text-[#0A1F44] border border-[#17356E] transition-colors shrink-0"
-          >
-            <ImageIcon className="w-4 h-4" />
-          </button>
+          {isCoachSignedIn && (
+            <button
+              onClick={() => setBrandingModalOpen(true)}
+              title="Change Team Banner Photo"
+              className="p-2 rounded-lg bg-[#0F295C] hover:bg-[#FACC15] text-[#FDE047] hover:text-[#0A1F44] border border-[#17356E] transition-colors shrink-0"
+            >
+              <ImageIcon className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Upload Button */}
-        <div className="p-4">
-          <button
-            onClick={() => openUploadForSpace(activeView, 'reel')}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FACC15]/20 transition-all"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            Upload Reel / Drill
-          </button>
-        </div>
+        {isCoachSignedIn && (
+          <div className="p-4">
+            <button
+              onClick={() => openUploadForSpace(activeView, 'reel')}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FACC15]/20 transition-all"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              Upload Reel / Drill
+            </button>
+          </div>
+        )}
 
         {/* Nav Links */}
         <nav className="flex-1 overflow-y-auto px-3 pb-6 space-y-1">
@@ -895,11 +601,28 @@ export default function App() {
         </nav>
 
         {/* Bottom Role Pill */}
-        <div className="p-4 border-t border-[#17356E] bg-[#07152E]/60">
+        <div className="p-4 border-t border-[#17356E] bg-[#07152E]/60 space-y-2.5">
           <div className="flex items-center gap-2 text-xs text-slate-300">
             <Users className="w-4 h-4 text-[#FACC15]" />
             <span>Viewing as: <strong className="text-[#FDE047]">{roleFilter}</strong></span>
           </div>
+          {isCoachSignedIn ? (
+            <button
+              onClick={handleSignOut}
+              className="w-full py-2 px-3 rounded-xl bg-[#0F295C] hover:bg-rose-600/20 text-slate-200 hover:text-rose-300 border border-[#17356E] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Coach Sign Out
+            </button>
+          ) : (
+            <button
+              onClick={() => setSignInMode({ type: 'sign-in' })}
+              className="w-full py-2 px-3 rounded-xl bg-[#0F295C] hover:bg-[#FACC15] text-[#FDE047] hover:text-[#0A1F44] border border-[#FACC15]/30 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              Coach Sign In
+            </button>
+          )}
         </div>
       </aside>
 
@@ -925,18 +648,20 @@ export default function App() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-3 border-b border-[#17356E]">
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setBrandingModalOpen(true);
-                }}
-                className="w-full py-2 px-3 rounded-xl bg-[#0F295C] border border-[#FACC15]/30 text-[#FDE047] text-xs font-bold flex items-center justify-center gap-2"
-              >
-                <ImageIcon className="w-4 h-4" />
-                Change Team Banner Photo
-              </button>
-            </div>
+            {isCoachSignedIn && (
+              <div className="p-3 border-b border-[#17356E]">
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setBrandingModalOpen(true);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-[#0F295C] border border-[#FACC15]/30 text-[#FDE047] text-xs font-bold flex items-center justify-center gap-2"
+                >
+                  <ImageIcon className="w-4 h-4" />
+                  Change Team Banner Photo
+                </button>
+              </div>
+            )}
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
               <button
                 onClick={() => {
@@ -989,6 +714,20 @@ export default function App() {
                   </button>
                 );
               })}
+            </div>
+            <div className="p-3 border-t border-[#17356E]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (isCoachSignedIn) handleSignOut();
+                  else setSignInMode({ type: 'sign-in' });
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-[#0F295C] text-[#FDE047] border border-[#FACC15]/30 text-xs font-bold flex items-center justify-center gap-2"
+              >
+                {isCoachSignedIn ? <LogOut className="w-3.5 h-3.5" /> : <LogIn className="w-3.5 h-3.5" />}
+                {isCoachSignedIn ? 'Coach Sign Out' : 'Coach Sign In'}
+              </button>
             </div>
           </div>
         </div>
@@ -1043,13 +782,15 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <button
-              onClick={() => openUploadForSpace(activeView, 'reel')}
-              className="md:hidden p-2.5 rounded-xl bg-[#FACC15] text-[#0A1F44] font-bold shadow-lg shadow-[#FACC15]/20"
-              aria-label="Upload"
-            >
-              <Plus className="w-5 h-5 stroke-[2.5]" />
-            </button>
+            {isCoachSignedIn && (
+              <button
+                onClick={() => openUploadForSpace(activeView, 'reel')}
+                className="md:hidden p-2.5 rounded-xl bg-[#FACC15] text-[#0A1F44] font-bold shadow-lg shadow-[#FACC15]/20"
+                aria-label="Upload"
+              >
+                <Plus className="w-5 h-5 stroke-[2.5]" />
+              </button>
+            )}
           </div>
         </header>
 
@@ -1072,10 +813,31 @@ export default function App() {
 
         {/* Main View Body */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-8">
+          {teamStatus === 'loading' && (
+            <p role="status" className="py-20 text-center text-sm font-semibold text-slate-300">
+              Loading team info…
+            </p>
+          )}
+          {teamStatus === 'error' && (
+            <div role="alert" className="py-20 text-center space-y-4">
+              <p className="text-sm font-semibold text-white">The team info couldn't be loaded.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTeamStatus('loading');
+                  refreshTeam();
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
+
           {/* ==========================================
               HOME DASHBOARD VIEW
               ========================================== */}
-          {activeView === 'home' && (
+          {teamStatus === 'ready' && activeView === 'home' && (
             <>
               {/* Hero Welcome Banner with Team Photo Background Slot */}
               <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0A1F44] via-[#0F295C] to-[#07152E] border-2 border-[#FACC15]/40 p-6 sm:p-8 shadow-2xl">
@@ -1095,14 +857,16 @@ export default function App() {
                 )}
 
                 {/* Top-Right Change Banner Button */}
-                <button
-                  onClick={() => setBrandingModalOpen(true)}
-                  className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-xl bg-[#07152E]/85 hover:bg-[#FACC15] text-[#FDE047] hover:text-[#0A1F44] border border-[#FACC15]/40 backdrop-blur-sm text-xs font-bold flex items-center gap-1.5 transition-all shadow-lg"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{bannerSrc ? 'Change Banner Photo' : 'Upload Team Photo'}</span>
-                  <span className="sm:hidden">Banner</span>
-                </button>
+                {isCoachSignedIn && (
+                  <button
+                    onClick={() => setBrandingModalOpen(true)}
+                    className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-xl bg-[#07152E]/85 hover:bg-[#FACC15] text-[#FDE047] hover:text-[#0A1F44] border border-[#FACC15]/40 backdrop-blur-sm text-xs font-bold flex items-center gap-1.5 transition-all shadow-lg"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{bannerSrc ? 'Change Banner Photo' : 'Upload Team Photo'}</span>
+                    <span className="sm:hidden">Banner</span>
+                  </button>
+                )}
 
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 pt-6 sm:pt-0">
                   <div className="max-w-3xl space-y-2.5">
@@ -1123,22 +887,24 @@ export default function App() {
                       Access step-by-step practice drills, coaching cues, and vertical video reels across all 10 core softball skills—optimized for the dugout on your phone or film study at home.
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-3 shrink-0">
-                    <button
-                      onClick={() => openUploadForSpace('pitching', 'reel')}
-                      className="px-5 py-3 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm flex items-center gap-2 shadow-lg shadow-[#FACC15]/25 transition-all"
-                    >
-                      <Upload className="w-4 h-4" />
-                      Upload Video Reel
-                    </button>
-                    <button
-                      onClick={() => openUploadForSpace('pitching', 'drill')}
-                      className="px-5 py-3 rounded-xl bg-[#0A1F44]/90 hover:bg-[#14336E] text-white border border-[#FACC15]/40 backdrop-blur-sm font-bold text-sm flex items-center gap-2 transition-all"
-                    >
-                      <BookOpen className="w-4 h-4 text-[#FDE047]" />
-                      Add Drill Guide
-                    </button>
-                  </div>
+                  {isCoachSignedIn && (
+                    <div className="flex flex-wrap gap-3 shrink-0">
+                      <button
+                        onClick={() => openUploadForSpace('pitching', 'reel')}
+                        className="px-5 py-3 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm flex items-center gap-2 shadow-lg shadow-[#FACC15]/25 transition-all"
+                      >
+                        <Upload className="w-4 h-4" />
+                        Upload Video Reel
+                      </button>
+                      <button
+                        onClick={() => openUploadForSpace('pitching', 'drill')}
+                        className="px-5 py-3 rounded-xl bg-[#0A1F44]/90 hover:bg-[#14336E] text-white border border-[#FACC15]/40 backdrop-blur-sm font-bold text-sm flex items-center gap-2 transition-all"
+                      >
+                        <BookOpen className="w-4 h-4 text-[#FDE047]" />
+                        Add Drill Guide
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Quick Stats Row */}
@@ -1275,14 +1041,16 @@ export default function App() {
                     <Megaphone className="w-5 h-5 text-[#FACC15]" />
                     <h3 className="text-lg font-extrabold text-white">Program Announcements</h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setAnnouncementModalOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    New Announcement
-                  </button>
+                  {isCoachSignedIn && (
+                    <button
+                      type="button"
+                      onClick={() => setAnnouncementModalOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      New Announcement
+                    </button>
+                  )}
                 </div>
                 {announcements.length === 0 ? (
                   <div className="p-6 rounded-2xl border border-dashed border-[#17356E] bg-[#0A1F44]/50 text-center text-sm text-slate-400">
@@ -1301,14 +1069,16 @@ export default function App() {
                           </span>
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-slate-400">{ann.date}</span>
-                            <button
-                              type="button"
-                              onClick={() => deleteAnnouncement(ann.id)}
-                              title="Delete announcement"
-                              className="p-1 rounded-lg text-slate-500 hover:bg-rose-500/20 hover:text-rose-300 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {isCoachSignedIn && (
+                              <button
+                                type="button"
+                                onClick={() => deleteAnnouncement(ann)}
+                                title="Delete announcement"
+                                className="p-1 rounded-lg text-slate-500 hover:bg-rose-500/20 hover:text-rose-300 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                         <h4 className="font-bold text-white">{ann.title}</h4>
@@ -1381,18 +1151,24 @@ export default function App() {
                       onChange={handleTeamPhotoUpload}
                       className="hidden"
                     />
-                    <button
-                      type="button"
-                      onClick={() => teamPhotoInputRef.current?.click()}
-                      className="px-4 py-2 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      Upload Photo
-                    </button>
+                    {isCoachSignedIn && (
+                      <button
+                        type="button"
+                        onClick={() => teamPhotoInputRef.current?.click()}
+                        className="px-4 py-2 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-bold text-xs flex items-center gap-1.5 shadow-md transition-all"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        Upload Photo
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {teamPhotos.length === 0 ? (
+                {teamPhotos.length === 0 && !isCoachSignedIn ? (
+                  <div className="p-6 rounded-2xl border border-dashed border-[#17356E] bg-[#0A1F44]/50 text-center text-sm text-slate-400">
+                    No team photos posted yet.
+                  </div>
+                ) : teamPhotos.length === 0 ? (
                   <button
                     type="button"
                     onClick={() => teamPhotoInputRef.current?.click()}
@@ -1420,14 +1196,16 @@ export default function App() {
                             <p className="text-xs font-bold text-white truncate">{photo.name}</p>
                             <p className="text-[10px] text-slate-300">{photo.author} • {photo.date}</p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => deleteTeamPhoto(photo.id)}
-                            className="p-1.5 rounded-lg bg-black/60 hover:bg-rose-600 text-white transition-colors shrink-0"
-                            title="Delete photo"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                          {isCoachSignedIn && (
+                            <button
+                              type="button"
+                              onClick={() => deleteTeamPhoto(photo)}
+                              className="p-1.5 rounded-lg bg-black/60 hover:bg-rose-600 text-white transition-colors shrink-0"
+                              title="Delete photo"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -1440,7 +1218,7 @@ export default function App() {
           {/* ==========================================
               PRACTICE SCHEDULE & CALENDAR VIEW
               ========================================== */}
-          {activeView === 'schedule' && (
+          {teamStatus === 'ready' && activeView === 'schedule' && (
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-gradient-to-br from-[#0A1F44] to-[#0F295C] border border-[#17356E]">
                 <div className="space-y-1">
@@ -1452,21 +1230,25 @@ export default function App() {
                     Keep coaches, players, and parents synced on practices, bullpens, scrimmages, and game days.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setEventModalOpen(true)}
-                  className="px-5 py-3 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm flex items-center justify-center gap-2 shadow-lg shrink-0"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                  Add Event
-                </button>
+                {isCoachSignedIn && (
+                  <button
+                    type="button"
+                    onClick={() => setEventModalOpen(true)}
+                    className="px-5 py-3 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm flex items-center justify-center gap-2 shadow-lg shrink-0"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    Add Event
+                  </button>
+                )}
               </div>
 
               {schedule.length === 0 ? (
                 <div className="p-10 rounded-2xl border-2 border-dashed border-[#17356E] bg-[#0A1F44]/50 text-center space-y-2">
                   <Calendar className="w-8 h-8 text-[#FACC15]/70 mx-auto" />
                   <p className="text-sm font-semibold text-white">No events scheduled yet</p>
-                  <p className="text-xs text-slate-400">Tap "Add Event" to post your first practice or game.</p>
+                  {isCoachSignedIn && (
+                    <p className="text-xs text-slate-400">Tap "Add Event" to post your first practice or game.</p>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -1501,18 +1283,239 @@ export default function App() {
                           <p className="text-sm text-slate-300 pt-1">{ev.notes}</p>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteEvent(ev.id)}
-                        className="self-start sm:self-center p-2 rounded-xl bg-[#07152E] hover:bg-rose-600 text-slate-400 hover:text-white border border-[#17356E] transition-colors shrink-0"
-                        title="Delete event"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {isCoachSignedIn && (
+                        <button
+                          type="button"
+                          onClick={() => deleteEvent(ev)}
+                          className="self-start sm:self-center p-2 rounded-xl bg-[#07152E] hover:bg-rose-600 text-slate-400 hover:text-white border border-[#17356E] transition-colors shrink-0"
+                          title="Delete event"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ==========================================
+              SKILL SPACE VIEW (ALL 10 SKILLS)
+              ========================================== */}
+          {teamStatus === 'ready' && activeSpace && (
+            <div className="space-y-8">
+              {/* Space Header Banner */}
+              <div className="p-6 rounded-3xl bg-gradient-to-br from-[#0A1F44] to-[#0F295C] border border-[#17356E] flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-xl">
+                <div className="flex items-start gap-4">
+                  <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${activeSpace.color} flex items-center justify-center text-[#0A1F44] shadow-lg shrink-0`}>
+                    <activeSpace.icon className="w-7 h-7 stroke-[2.2]" />
+                  </div>
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('home')}
+                      className="text-xs font-bold text-[#FDE047] hover:underline flex items-center gap-1"
+                    >
+                      &larr; Back to Home
+                    </button>
+                    <h3 className="text-2xl sm:text-3xl font-black text-white">
+                      {activeSpace.name}
+                    </h3>
+                    <p className="text-sm text-slate-300 max-w-2xl">
+                      {activeSpace.desc}
+                    </p>
+                  </div>
+                </div>
+                {isCoachSignedIn && (
+                  <div className="flex flex-wrap gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openUploadForSpace(activeSpace.id, 'reel')}
+                      className="px-4 py-2.5 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-lg transition-all"
+                    >
+                      <Upload className="w-4 h-4" />
+                      Upload Reel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openUploadForSpace(activeSpace.id, 'drill')}
+                      className="px-4 py-2.5 rounded-xl bg-[#07152E] hover:bg-[#14336E] text-white border border-[#FACC15]/40 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-all"
+                    >
+                      <BookOpen className="w-4 h-4 text-[#FDE047]" />
+                      Add Drill
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Search & Difficulty Filter Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`Search ${activeSpace.name.toLowerCase()} drills & reels...`}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0A1F44] border border-[#17356E] text-sm text-white placeholder:text-slate-400 focus:border-[#FACC15] focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  <Filter className="w-4 h-4 text-[#FACC15] mr-1 shrink-0" />
+                  {['All', 'Beginner', 'Intermediate', 'Advanced'].map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => setDifficultyFilter(level)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 border transition-all ${
+                        difficultyFilter === level
+                          ? 'bg-[#FACC15] text-[#0A1F44] border-[#FACC15]'
+                          : 'bg-[#0A1F44] text-slate-300 border-[#17356E] hover:text-white'
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Video Reels Section */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-lg font-extrabold text-white flex items-center gap-2">
+                    <Video className="w-5 h-5 text-[#FACC15]" />
+                    Video Reels ({spaceReels.length})
+                  </h4>
+                </div>
+                {spaceReels.length === 0 ? (
+                  <div className="p-8 rounded-2xl border-2 border-dashed border-[#17356E] bg-[#0A1F44]/50 text-center space-y-2">
+                    <Video className="w-7 h-7 text-[#FACC15]/70 mx-auto" />
+                    <p className="text-sm font-semibold text-white">No video reels here yet</p>
+                    <p className="text-xs text-slate-400">
+                      {isCoachSignedIn
+                        ? `Tap "Upload Reel" to share a training video for ${activeSpace.name}.`
+                        : 'Check back soon.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {spaceReels.map((reel) => (
+                      <button
+                        key={reel.id}
+                        type="button"
+                        onClick={() => setSelectedReel(reel)}
+                        className="group relative aspect-[9/14] rounded-2xl overflow-hidden border border-[#17356E] bg-[#0A1F44] text-left shadow-lg hover:border-[#FACC15]/60 transition-all"
+                      >
+                        {reel.videoUrl ? (
+                          <video
+                            src={reel.videoUrl}
+                            className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-300"
+                            muted
+                            playsInline
+                          />
+                        ) : (
+                          <div className={`absolute inset-0 bg-gradient-to-b ${reel.accent} group-hover:scale-105 transition-transform duration-300`} />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#07152E] via-[#07152E]/30 to-transparent" />
+                        <span className="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm text-[10px] font-bold text-white flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-[#FACC15]" />
+                          {reel.duration}
+                        </span>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-[#FACC15]/90 text-[#0A1F44] flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
+                            <Play className="w-5 h-5 fill-current ml-0.5" />
+                          </div>
+                        </div>
+                        <div className="absolute bottom-0 inset-x-0 p-3.5 space-y-1">
+                          <h5 className="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">
+                            {reel.title}
+                          </h5>
+                          <p className="text-[11px] text-slate-300">{reel.author} • {reel.date}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Step-by-Step Drills Section */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-lg font-extrabold text-white flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-[#FACC15]" />
+                    Drill Guides ({spaceDrills.length})
+                  </h4>
+                </div>
+                {spaceDrills.length === 0 ? (
+                  <div className="p-8 rounded-2xl border-2 border-dashed border-[#17356E] bg-[#0A1F44]/50 text-center space-y-2">
+                    <BookOpen className="w-7 h-7 text-[#FACC15]/70 mx-auto" />
+                    <p className="text-sm font-semibold text-white">No drills match your current filter</p>
+                    <p className="text-xs text-slate-400">
+                      {isCoachSignedIn ? 'Try clearing your search or tap "Add Drill" to create one.' : 'Try clearing your search or filter.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {spaceDrills.map((drill) => (
+                      <div
+                        key={drill.id}
+                        className="p-5 rounded-2xl bg-[#0A1F44] border border-[#17356E] hover:border-[#FACC15]/50 transition-all space-y-4 shadow-md"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h5 className="text-base sm:text-lg font-bold text-white">{drill.title}</h5>
+                            <p className="text-xs text-slate-300 mt-1">
+                              Equipment: <span className="text-slate-200 font-medium">{drill.equipment}</span>
+                            </p>
+                          </div>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                            drill.difficulty === 'Beginner'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : drill.difficulty === 'Advanced'
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'bg-[#FACC15]/15 text-[#FDE047]'
+                          }`}>
+                            {drill.difficulty}
+                          </span>
+                          {isCoachSignedIn && (
+                            <button
+                              type="button"
+                              onClick={() => deleteDrill(drill)}
+                              title="Delete drill"
+                              className="p-1 rounded-lg text-slate-500 hover:bg-rose-500/20 hover:text-rose-300 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {drill.steps?.length > 0 && (
+                          <ol className="space-y-2">
+                            {drill.steps.map((step, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-200">
+                                <span className="w-5 h-5 rounded-full bg-[#07152E] border border-[#FACC15]/40 text-[#FDE047] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                                  {idx + 1}
+                                </span>
+                                <span>{step}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+
+                        {drill.cues && (
+                          <div className="p-3 rounded-xl bg-[#07152E] border border-[#17356E] flex items-start gap-2">
+                            <Info className="w-4 h-4 text-[#FACC15] shrink-0 mt-0.5" />
+                            <p className="text-xs text-slate-200 leading-relaxed">
+                              <strong className="text-[#FDE047]">Coach's Cue:</strong> {drill.cues}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
           )}
         </main>
@@ -1531,6 +1534,15 @@ export default function App() {
           <Home className="w-5 h-5" />
           <span className="text-[10px] font-bold">Home</span>
         </button>
+        {isCoachSignedIn && (
+          <button
+            onClick={() => openUploadForSpace(activeView, 'reel')}
+            className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl bg-[#FACC15] text-[#0A1F44] font-bold shadow-lg"
+          >
+            <Plus className="w-5 h-5 stroke-[2.5]" />
+            <span className="text-[10px] font-black">Upload</span>
+          </button>
+        )}
         <button
           onClick={() => setActiveView('schedule')}
           className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl ${
@@ -1548,13 +1560,6 @@ export default function App() {
         >
           <LayoutGrid className="w-5 h-5" />
           <span className="text-[10px] font-bold">Skills</span>
-        </button>
-        <button
-          onClick={() => openUploadForSpace(activeView, 'reel')}
-          className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl bg-[#FACC15] text-[#0A1F44] font-bold shadow-lg"
-        >
-          <Plus className="w-5 h-5 stroke-[2.5]" />
-          <span className="text-[10px] font-black">Upload</span>
         </button>
       </nav>
 
@@ -1610,7 +1615,7 @@ export default function App() {
                   ref={bannerFileInputRef}
                   type="file"
                   accept="image/*"
-                  onChange={(e) => handleImageUpload(e.target.files?.[0], 'banner')}
+                  onChange={handleBannerUpload}
                   className="hidden"
                 />
                 <button
@@ -1681,7 +1686,7 @@ export default function App() {
                   </div>
                   <p className="text-sm font-semibold text-white">Sample Reel Preview</p>
                   <p className="text-xs text-slate-300 max-w-[220px]">
-                    Upload your own MP4/MOV video file in the Upload modal to play it directly in this vertical viewer.
+                    This sample has no video. Coaches can upload an MP4 or MOV to replace it.
                   </p>
                 </div>
               )}
@@ -1715,6 +1720,16 @@ export default function App() {
                     ))}
                   </ul>
                 </div>
+              )}
+
+              {isCoachSignedIn && (
+                <button
+                  type="button"
+                  onClick={() => deleteReel(selectedReel)}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition-colors"
+                >
+                  Delete Reel
+                </button>
               )}
             </div>
           </div>
@@ -1823,7 +1838,7 @@ export default function App() {
                       <p className="text-xs font-semibold text-white">
                         {formVideoFile ? formVideoFile.name : 'Tap to choose video from phone or computer'}
                       </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Instant in-browser preview enabled</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Up to 200 MB. Everyone on the site can watch it.</p>
                     </button>
                   </div>
 
@@ -1943,9 +1958,14 @@ export default function App() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-[#FACC15] text-[#0A1F44] font-bold text-sm shadow-2xl flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" />
-          {toastMessage}
+        <div
+          role={toastMessage.kind === 'error' ? 'alert' : 'status'}
+          className={`fixed bottom-20 md:bottom-6 right-6 left-6 sm:left-auto z-[60] px-4 py-3 rounded-xl font-bold text-sm shadow-2xl flex items-center gap-2 ${
+            toastMessage.kind === 'error' ? 'bg-rose-600 text-white' : 'bg-[#FACC15] text-[#0A1F44]'
+          }`}
+        >
+          {toastMessage.kind === 'error' ? <Info className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+          {toastMessage.text}
         </div>
       )}
 
@@ -1975,12 +1995,14 @@ export default function App() {
                 <h4 className="font-bold text-white">{selectedPhoto.name}</h4>
                 <p className="text-xs text-slate-400">{selectedPhoto.author} • {selectedPhoto.date}</p>
               </div>
-              <button
-                onClick={() => deleteTeamPhoto(selectedPhoto.id)}
-                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition-colors"
-              >
-                Delete
-              </button>
+              {isCoachSignedIn && (
+                <button
+                  onClick={() => deleteTeamPhoto(selectedPhoto)}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-bold transition-colors"
+                >
+                  Delete
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -2149,13 +2171,36 @@ export default function App() {
                 />
               </div>
               <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm shadow-lg transition-all"
-              >
-                Post Announcement
-              </button>
-            </form>
-          </div>
+              type="submit"
+              className="w-full py-3 rounded-xl bg-[#FACC15] hover:bg-[#FDE047] text-[#0A1F44] font-black text-sm shadow-lg transition-all"
+            >
+              Post Announcement
+            </button>
+          </form>
+        </div>
+      </div>
+      )}
+
+      {signInMode && (
+        <CoachSignIn
+          mode={signInMode}
+          onModeChange={setSignInMode}
+          onClose={() => setSignInMode(null)}
+          onSignedIn={async (message) => {
+            setSignInMode(null);
+            const isCoach = await refreshTeam();
+            if (isCoach === false) showToast("This account isn't a coach account, so it can only view.", 'error');
+            else showToast(message);
+          }}
+        />
+      )}
+
+      {/* Shown while something is being saved, so it isn't sent twice */}
+      {busyMessage && (
+        <div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60">
+          <p className="px-6 py-4 rounded-2xl bg-[#0A1F44] border border-[#FACC15]/40 text-sm font-bold text-white shadow-2xl">
+            {busyMessage}
+          </p>
         </div>
       )}
     </div>
